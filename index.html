@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cache Memory Mapping</title>
+<meta name="claude:search" content="Interactive presentation on cache memory mapping: direct, fully associative and set-associative. Step through simulations of block placement, hits, misses and replacement. Dark slide-style layout in Arabic and English.">
+<style>
+:root{--bg:#0b1426;--panel:#13213d;--edge:#2b4170;--text:#f2f6ff;--mute:#a9b8d6;--mem:#3d7bff;--cache:#27d3f5;--tag:#ffc857;--ok:#45d483;--bad:#ff6b7a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#050a14;color:var(--text);font:21px/1.4 "Segoe UI",Tahoma,"Noto Sans Arabic",Ubuntu,system-ui,Arial,sans-serif;overflow:hidden}
+#stage{position:fixed;left:50%;top:50%;width:1280px;height:720px;background:var(--bg)}
+section{display:none;position:absolute;inset:0 0 60px;padding:28px 52px}
+section.on{display:block}
+h1{font-size:84px;line-height:1.1}
+h2{font-size:40px;margin-bottom:18px}
+ul{list-style:none}li{margin:4px 0}
+.pro li::before{content:"✔ ";color:var(--ok)}.con li::before{content:"✖ ";color:var(--bad)}
+.row{display:flex;gap:20px;align-items:stretch}.row>*{flex:1}
+.card{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:16px 20px}
+.f{font:700 24px Consolas,"DejaVu Sans Mono",monospace;color:var(--tag);margin:10px 0}
+.mute{color:var(--mute)}.c{color:var(--cache)}.m{color:var(--mem)}
+.big{font-size:27px;margin-bottom:22px}
+button{font:inherit;font-size:17px;color:var(--text);background:#1b2d52;border:2px solid var(--edge);border-radius:8px;padding:6px 14px;cursor:pointer}
+button:hover,button:focus-visible{border-color:var(--cache)}
+button.sel{background:var(--mem);border-color:#fff}
+.split{display:flex;gap:24px}.info{width:430px;font-size:19px}.sim{width:722px;align-self:flex-start}
+.sim small{color:var(--mute);display:block;margin:2px 0 6px}
+.mem{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-bottom:12px}
+.mem button{background:#1d3f8f;border-color:var(--mem);padding:6px 0}
+.cache{display:flex;flex-direction:column;gap:6px;min-height:228px}
+.set{display:flex;gap:6px;border:2px dashed var(--edge);border-radius:10px;padding:5px;align-items:center}
+.set b{width:66px;font-size:17px;color:var(--cache)}
+.stack .set{flex-direction:column;align-items:stretch;border:0;padding:0}
+.ln{flex:1;border-color:var(--cache);background:#0d3348;text-align:left;font-size:17px}
+.ln em{color:var(--tag);font-style:normal;margin:0 14px}
+.ln.yes{border-color:var(--ok);box-shadow:0 0 0 3px var(--ok)}.ln.no{border-color:var(--bad)}
+.ln.yes::after{content:" ✓ match";color:var(--ok)}.ln.no::after{content:" ✗";color:var(--bad)}
+.ln.pick{border-style:dashed;border-color:var(--tag)}
+.ln.new{background:#146a82}
+.msg{height:58px;margin:8px 0;font-size:19px}.msg.ok{color:var(--ok)}.msg.bad{color:var(--tag)}
+.tools{display:flex;gap:8px}
+.ghost{position:fixed;left:0;top:0;width:60px;height:36px;border-radius:8px;background:var(--mem);border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-weight:700;pointer-events:none;z-index:9}
+.mini{display:flex;flex-direction:column;gap:8px;margin:20px 0}
+.mini i{height:42px;border:2px solid var(--edge);border-radius:6px}
+.mini i.h{background:#0f5a73;border-color:var(--cache)}
+table{width:100%;border-collapse:collapse;font-size:23px}
+td,th{border:1px solid var(--edge);padding:19px 16px;text-align:left}
+th{background:var(--panel);color:var(--cache)}td:first-child{color:var(--mute)}
+.node{background:var(--panel);border:3px solid var(--edge);border-radius:14px;padding:18px;text-align:center;align-self:center}
+.arrow{flex:0 0 60px!important;align-self:center;text-align:center;font-size:40px;color:var(--mute)}
+.fields{display:flex;gap:6px;text-align:center;margin:12px 0}
+.fields>div{flex:1;border:3px solid;border-radius:10px;padding:14px}
+.bits{font:700 40px Consolas,monospace}
+nav{position:absolute;left:0;right:0;bottom:0;height:60px;display:flex;align-items:center;gap:10px;padding:0 20px;border-top:1px solid var(--edge)}
+#bar{flex:1;height:6px;background:var(--panel)}#bar i{display:block;height:100%;background:var(--cache)}
+.mem,#pb,#ab,#af,.cache,.mini,#am{direction:ltr}h3{direction:ltr;text-align:right}#af>div{direction:rtl}.f{direction:ltr;text-align:right}td,th{text-align:right}
+section.on{animation:in .35s ease}@keyframes in{from{opacity:0;transform:translateY(10px)}}
+#tr td,#tr th{padding:12px 6px;font-size:18px;text-align:center}.hit{color:var(--ok);font-weight:700;background:#123f34}.ms{color:var(--bad)}#tr .now{box-shadow:inset 0 0 0 3px var(--tag)}
+#cv{position:absolute;top:140px;display:flex;gap:30px;align-items:center;direction:ltr;font-size:18px}#cv i{display:block;width:110px;margin:8px 0;padding:4px;border:2px solid;border-radius:8px;text-align:center;font-style:normal;background:var(--panel)}
+#cv .mm{display:grid;grid-template-rows:repeat(8,auto);grid-auto-flow:column;column-gap:8px}#cv .mm i{width:64px}
+#cv .k0{border-color:#27d3f5}#cv .k1{border-color:#3d7bff}#cv .k2{border-color:#ffc857}#cv .k3{border-color:#b58cff}
+.msg{height:auto;min-height:54px;padding:9px 14px;border:2px solid transparent;border-radius:10px;font-size:22px}.msg.ok,.msg.bad{color:var(--text)}
+.msg:empty{visibility:hidden}.msg.ok{border-color:var(--ok);background:#123f34}.msg.bad{border-color:var(--bad);background:#3a1c2a}
+.msg b{display:inline-block;margin-inline-end:10px;padding:0 10px;border-radius:6px;color:#07101f;background:var(--bad)}.msg.ok b{background:var(--ok)}
+:root{--d:#4f8bff;--a:#2dd4bf;--s:#a78bfa}.d h2{color:var(--d)}.a h2{color:var(--a)}.s h2{color:var(--s)}.d .sim{border-color:var(--d)}.a .sim{border-color:var(--a)}.s .sim{border-color:var(--s)}
+.cmp td,.cmp th{padding:7px 12px;font-size:18px}.row .cmp td,.row .cmp th{padding:4px 12px}.row .card.f{font-size:19px;margin:0;padding:10px 16px}.st{display:flex;gap:8px;margin:6px 0}.st b{width:90px}.st i{width:100px;text-align:center;border:2px solid var(--edge);border-radius:6px;font-style:normal}.st i.hit{border-color:var(--ok)}.st i.ms{border-color:var(--bad)}.bar{display:block;height:20px;border-radius:4px}
+#lang{display:none}
+#np{position:fixed;left:8px;right:8px;bottom:70px;max-height:50vh;overflow:auto;z-index:20;background:var(--panel);border:2px solid var(--cache);border-radius:12px;padding:12px;font-size:17px}#np[hidden]{display:none}
+.m body{overflow:auto;font-size:16px}.m #stage{position:static;width:auto;height:auto;min-height:100vh;transform:none!important}
+.m section{position:static;padding:14px 12px 120px!important}.m h1{font-size:42px}.m h2{font-size:26px}.m .big{font-size:18px}
+.m .row,.m .split{flex-direction:column;height:auto!important}.m .row>*{flex:none}.m .arrow{flex:none!important;transform:rotate(90deg)}
+.m .info,.m .sim,.m .card{width:auto!important}.m .sim{align-self:stretch;padding:10px}.m .mem{grid-template-columns:repeat(4,1fr)}
+.m .tools,.m #ab,.m #pb{flex-wrap:wrap}.m .set{flex-wrap:wrap}.m .set .ln{flex:1 1 100%}
+.m table{font-size:13px}.m td,.m th{padding:8px 4px}.m .bits{font-size:26px}
+.m #cv{display:none}.m #tr td,.m #tr th{font-size:9px;padding:6px 1px}
+.m .f{font-size:15px}
+.m nav{position:fixed;height:auto;flex-wrap:wrap;justify-content:center;background:var(--bg);padding:8px}.m #bar,.m #fs{display:none}
+#lang{display:inline-block!important}.m .fields>div{flex:1 1 0!important;min-width:0;padding:8px 4px}.m .fields .bits{font-size:18px}.m nav{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))!important}.m section{padding-top:calc(14px + env(safe-area-inset-top,0px))!important}</style>
+<div id="stage">
+
+<section style="padding-top:100px"><p class="big c">تنظيم الحاسبات (Computer Organization)</p><h1>Memory Mapping</h1><p class="big mute">Cache Memory Organization Techniques</p><div class="card big" style="width:720px"><p>كلية تقنية الحاسوب – غوط الشعال</p><p>المجموعة الثانية – أولاد</p><p>الأستاذ: نوري الزروق</p></div></section><section><h2>مقدمة إلى Cache Memory</h2>
+<div class="row" style="height:160px">
+<div class="node"><b>CPU</b><br><span class="mute">المعالج، يطلب البيانات</span></div><div class="arrow">⇄</div>
+<div class="node" style="border-color:var(--cache)"><b class="c">Cache (الكاش)</b><br><span class="mute">صغيرة وسريعة جداً</span></div><div class="arrow">⇄</div>
+<div class="node" style="border-color:var(--mem);padding:44px 18px"><b class="m">الذاكرة الرئيسية (RAM)</b><br><span class="mute">أكبر بكثير، وأبطأ</span></div></div>
+<p class="card big" style="margin-top:22px"><b>Memory Mapping</b> هو الطريقة التي تحدد أين توضع أجزاء الذاكرة الرئيسية (Blocks) داخل الكاش.</p>
+<div class="row"><div class="card">أين يمكن وضع الـ Block؟</div><div class="card">كيف نجد البيانات المطلوبة؟</div><div class="card">ماذا لو كان المكان ممتلئاً؟</div></div>
+
+<p class="mute">الـ Mapping يحدد الأماكن المسموحة، والـ Replacement Policy تحدد من يخرج.</p>
+<p class="c">البيانات المستخدمة حديثاً والمجاورة لها تُستخدم غالباً من جديد (Locality).</p></section><section class=""><h2>مصطلحات تنظيم الكاش</h2><p class="mute">Cache Line:</p><div class="fields" dir="ltr"><div style="flex:0 0 150px;border-color:var(--ok)"><b>Valid Bit</b><p class="bits">1</p></div><div style="flex:0 0 200px;border-color:var(--tag)"><b>Tag</b><p class="bits">01</p></div><div style="border-color:var(--d)"><b>Data Block</b><p class="bits">W0 W1 W2 W3</p></div></div><table class="cmp"><tr><td>Block</td><td>كلمات متجاورة في الذاكرة الرئيسية تُنقل معاً</td></tr><tr><td>Cache Line</td><td>مكان في الكاش يحمل Block واحداً مع Tag وValid</td></tr><tr><td>Set</td><td>مجموعة Lines يُسمح للـ Block بها</td></tr><tr><td>Way</td><td>أحد الخطوط داخل الـ Set</td></tr><tr><td>Tag</td><td>بتّات تعرّف أي Block موجود</td></tr><tr><td>Valid Bit</td><td>هل في الخط بيانات صالحة؟</td></tr></table></section><section><h2>أنواع Memory Mapping</h2>
+<p class="mute">أين يمكن أن يذهب Block واحد في كاش من 4 خطوط (Lines)؟</p>
+<div class="row" style="margin-top:20px">
+<div class="card"><h3>Direct Mapping</h3><div class="mini"><i class="h"></i><i></i><i></i><i></i></div>خط واحد محدد</div>
+<div class="card"><h3>Fully Associative</h3><div class="mini"><i class="h"></i><i class="h"></i><i class="h"></i><i class="h"></i></div>أي خط</div>
+<div class="card"><h3>Set-Associative</h3><div class="mini"><i class="h"></i><i class="h"></i><i></i><i></i></div>أي خط داخل مجموعة</div>
+</div></section><section class="d"><h2>Direct Mapping</h2><div class="split">
+<div class="info"><p>كل Block يوضع في <b>خط واحد محدد فقط</b>.</p>
+<p class="f">Line = Block mod Lines</p><p class="mute">الـ Blocks رقم 0 و4 و8 و12 تتنافس على Line 0.</p><br>
+<p class="f" style="font-size:19px" dir="ltr">6 mod 4 = 2 · 10 mod 4 = 2</p><ul class="pro"><li>سهل التنفيذ</li><li>البحث سريع</li><li>عتاد أبسط وأرخص</li></ul><br>
+<ul class="con"><li>تعارضات أكثر (conflict misses)</li><li>عدة Blocks تتنافس على خط واحد</li><li>قد تُستبدل بيانات مفيدة مراراً</li></ul></div>
+<div class="sim card" data-s="4" data-w="1" data-demo="0,4,8,12,5"></div></div></section><section class="a"><h2>Fully Associative Mapping</h2><div class="split">
+<div class="info"><p>الـ Block يمكن أن يوضع في <b>أي خط في الكاش</b>.</p>
+<p class="f"><bdi dir="rtl">لا خط ثابت ولا Index</bdi></p><p class="mute">كل خط يخزن <b style="color:var(--tag)">Tag</b> (هوية الـ Block). تُقارن كل الـ Tags عادةً في نفس الوقت.</p><br>
+<ul class="pro"><li>مرونة عالية</li><li>تعارضات أقل</li><li>استغلال حر للخطوط الفارغة</li></ul><br>
+<ul class="con"><li>مقارنات Tag كثيرة</li><li>عتاد أعقد</li><li>قد تزيد الكلفة والطاقة والمساحة</li></ul></div>
+<div class="sim card" data-s="1" data-w="4" data-demo="0,4,8,12,4,5"></div></div></section><section class="s"><h2>Set-Associative Mapping (2-Way)</h2><div class="split">
+<div class="info"><p>الكاش مقسم إلى <b>مجموعات (Sets)</b>. لكل Block مجموعة واحدة، ويمكنه استخدام <b>أي خط (way)</b> داخلها.</p>
+<p class="f">Set = Block mod Sets</p><p class="mute">⁦2-way⁩ أو ⁦4-way⁩ أو ⁦8-way⁩ = عدد الخطوط في كل مجموعة.</p><br>
+<ul class="pro"><li>توازن بين المرونة والتعقيد</li><li>تعارضات أقل غالباً من Direct</li><li>عدة Blocks من نفس المجموعة تتعايش</li></ul><br>
+<ul class="con"><li>أعقد من Direct</li><li>يقارن الـ Tags داخل المجموعة</li><li>يحتاج استبدالاً عند امتلاء المجموعة</li></ul></div>
+<div class="sim card" data-s="2" data-w="2" data-demo="0,2,1,4,2"></div></div></section><section><h2>مقارنة بين الطرق الثلاث</h2>
+<table class="cmp"><tr><th>الخاصية</th><th>Direct</th><th>Fully Associative</th><th>Set-Associative</th></tr>
+<tr><td>مكان الـ Block</td><td>خط ثابت واحد</td><td>أي خط</td><td>أي خط في مجموعة واحدة</td></tr>
+<tr><td>المرونة</td><td>منخفضة</td><td>عالية</td><td>متوسطة</td></tr>
+<tr><td>تعقيد العتاد</td><td>منخفض</td><td>عالٍ</td><td>متوسط</td></tr>
+<tr><td>البحث عن Tag</td><td>خط واحد محدد</td><td>كل الخطوط</td><td>خطوط المجموعة المحددة</td></tr>
+<tr><td>التعارض</td><td>أكثر عرضة</td><td>لا تعارض بسبب موقع ثابت</td><td>يقلل كثيراً من التعارضات</td></tr><tr><td>الاستبدال</td><td>لا اختيار</td><td>من كل الخطوط</td><td>داخل الـ Set</td></tr><tr><td>أهم ميزة</td><td>عتاد بسيط</td><td>أقصى مرونة</td><td>توازن</td></tr><tr><td>أهم عيب</td><td>Conflict misses</td><td>مقارنات كثيرة</td><td>تمتلئ Set وغيرها فارغ</td></tr></table>
+</section><section><h2>تركيب عنوان الذاكرة</h2>
+<p>مثال: 16 Blocks وفي كل Block أربع كلمات = 64 كلمة، أي عنوان من 6 بت.</p>
+<div id="ab" style="display:flex;gap:8px;margin:18px 0"></div>
+<div class="tools" id="am"><button data-s="4">Direct</button><button data-s="1">Fully Associative</button><button data-s="2">2-Way Set</button></div>
+<div class="fields" id="af"></div>
+<p id="at" class="big c"></p>
+<div class="row" dir="ltr"><table class="cmp"><tr><th>Bits</th><th style="color:var(--tag)">Tag</th><th style="color:var(--d)">Index</th><th style="color:var(--ok)">Offset</th></tr><tr><td>Direct</td><td>2</td><td>2</td><td>2</td></tr><tr><td>Fully</td><td>4</td><td>0</td><td>2</td></tr><tr><td>2-Way</td><td>3</td><td>1</td><td>2</td></tr></table><div class="card f"><b>011011</b> (Block 6, word 3)<br>Direct: 01 | 10 | 11<br>Fully: 0110 | 11<br>2-Way: 011 | 0 | 11</div></div></section><section><h2>Cache Hit و Cache Miss</h2>
+<div class="row" style="height:200px;margin-top:30px">
+<div class="node" id="cpu"><b>CPU</b></div><div class="arrow">⇄</div>
+<div class="node" id="hc" style="border-color:var(--cache)"><b class="c">Cache</b><div id="hl"></div></div><div class="arrow">⇄</div>
+<div class="node" id="ram" style="border-color:var(--mem)"><b class="m">الذاكرة الرئيسية</b><br>Blocks 0–15</div></div>
+<p class="msg big" id="hm" style="margin:26px 0">اختر طلباً.</p>
+<div class="tools"><button onclick="hit(5)">اطلب Block 5 (موجود)</button><button onclick="hit(9)">اطلب Block 9 (غير موجود)</button><button data-a="pause">⏸ إيقاف / متابعة</button><button onclick="hreset()">إعادة ضبط</button></div>
+<p class="f" dir="ltr" style="font-size:20px">Hit Rate = Hits / Total Accesses · Miss Rate = Misses / Total Accesses</p></section><section class=""><h2>أنواع الـ Cache Miss</h2><div class="row"><div class="card"><h3>Compulsory</h3><p class="f" dir="ltr">∅ → B3 ?</p>أول طلب للـ Block.</div><div class="card"><h3>Capacity</h3><p class="f" dir="ltr">6 blocks &gt; 4 lines</p>البيانات المستخدمة أكبر من الكاش.</div><div class="card"><h3>Conflict</h3><p class="f" dir="ltr">B0, B4 → Line 0</p>تزاحم بسبب قاعدة الموضع رغم وجود فراغ.</div></div><p class="card big" style="margin-top:30px">Fully Associative يزيل تعارض الموضع، لكنه لا يزيل Compulsory ولا Capacity.</p></section><section class=""><h2>Replacement Policies</h2><p class="big" dir="ltr">Set: [B0] [B4] ← B8</p><p class="mute">B0 دخل أولاً لكنه استُخدم مؤخراً.</p><div class="row" style="margin:16px 0"><div class="card"><h3>LRU</h3><p class="f">✖ B4</p>الأقدم استخداماً</div><div class="card"><h3>FIFO</h3><p class="f">✖ B0</p>الأقدم دخولاً</div><div class="card"><h3>Random</h3><p class="f">✖ B0 / B4</p>اختيار عشوائي</div></div><table class="cmp"><tr><td>Direct</td><td>لا اختيار: للـ Block خط واحد</td></tr><tr><td>Fully</td><td>الضحية من كل الخطوط</td></tr><tr><td>Set-Associative</td><td>الضحية من Ways الـ Set فقط</td></tr><tr><td>Valid = 0</td><td>الخط فارغ: يُملأ أولاً دون استبدال</td></tr></table></section><section class=""><h2>محاكاة موحدة: 4 خطوط، نفس الطلبات</h2><table id="tr" class="cmp" dir="ltr"></table><p id="tx" dir="ltr" style="margin:10px 0;text-align:right;color:var(--tag)"></p><div id="tc" dir="ltr"></div><div class="tools" style="margin-top:10px"><button id="ts">▶ الخطوة التالية</button><button id="tz">إعادة ضبط</button></div></section><section class=""><h2>مقارنة الأداء وAMAT</h2><p class="f" dir="ltr">AMAT = Hit Time + (Miss Rate × Miss Penalty)</p><p dir="ltr">Hit Time = 1 ns · Miss Penalty = 100 ns · 0,4,0,4,8,0,4,8</p><table id="pf" class="cmp" dir="ltr" style="margin:20px 0"></table><p class="mute">النتائج لهذا التسلسل فقط، بافتراض زمن Hit متساوٍ.</p></section><section class=""><h2>الخاتمة</h2><ul class="big"><li>• الكاش أصغر من الذاكرة، فنحتاج قاعدة لوضع الـ Blocks.</li><li>• Direct: خط واحد. Fully: أي خط. Set: أي خط داخل مجموعة.</li><li>• المرونة الأكبر تعني عتاداً أعقد.</li><li>• قرار الموضع يؤثر في الـ Hits والـ Misses، أي في الأداء.</li></ul><h1 class="c" style="text-align:center;margin-top:50px">شكراً لكم</h1><p class="big" style="text-align:center">هل من أسئلة؟</p></section>
+
+<nav><button id="home" title="Home">⌂</button><button id="prev">‹ السابق</button><span id="num"></span><div id="bar"><i></i></div><button id="next">التالي ›</button><button id="fs">⛶ ملء الشاشة (F)</button><button id="lang">English</button></nav>
+</div>
+<script>
+const NOTES=[["Hello, we are Group 2. Our topic is cache memory mapping.<br><b>Next:</b> Let's start with the cache itself.", "عرّف بالمجموعة والموضوع.<br><b>ركّز على:</b> الموضوع هو مكان وضع البيانات"], ["Cache is a small, fast memory between the CPU and RAM. It keeps data the CPU is likely to use again.<br><b>Next:</b> First, some terms.", "الكاش ذاكرة صغيرة سريعة تحفظ ما يُتوقع أن يُستخدم مجدداً.<br><b>ركّز على:</b> Locality"], ["A block is a group of words in memory. A cache line is the place that holds one block, with a tag and a valid bit.<br><b>Next:</b> Where can a block go?", "فرّق بين Block (البيانات) وLine (المكان). الـ Tag يعرّف الـ Block، والـ Valid يبين صلاحيته.<br><b>ركّز على:</b> Block ليس هو Line"], ["There are three mapping techniques. They differ in how many places a block may use.<br><b>Next:</b> We start with direct mapping.", "الفرق هو عدد الأماكن المسموحة.<br><b>ركّز على:</b> مكان واحد، أي مكان، أو داخل Set"], ["In direct mapping, each block has exactly one line: block number mod the number of lines. Blocks 6 and 10 both go to line 2.<br><b>Next:</b> What if a block could go anywhere?", "6 و10 باقي قسمتهما على 4 هو 2، فيتعارضان.<br><b>ركّز على:</b> لا اختيار في المكان"], ["In fully associative mapping, a block can use any line. The cache compares the tag with all valid lines.<br><b>Next:</b> Set-associative is the middle way.", "لا يوجد Index، وتتم مقارنة كل الـ Tags.<br><b>ركّز على:</b> مرونة مقابل عتاد أكثر"], ["The cache is divided into sets. A block has one set, but can use any way inside it.<br><b>Next:</b> Let's compare them.", "الـ Set ثابتة والـ Way حرة.<br><b>ركّز على:</b> Set = Block mod Sets"], ["Each technique trades hardware cost for flexibility. None is the fastest for every program.<br><b>Next:</b> Now, how is an address read?", "لا توجد طريقة أسرع دائماً.<br><b>ركّز على:</b> المقايضة"], ["The address is split into tag, index and offset. For 011011 in direct mapping: tag 01, index 10, offset 11.<br><b>Next:</b> So when do we get a hit?", "العنوان 011011 يعني Block 6 والكلمة 3.<br><b>ركّز على:</b> Index = 0 في Fully"], ["A hit means the block is in the cache. A miss means we fetch it from memory. Hit rate is hits over total accesses.<br><b>Next:</b> Misses have three types.", "Miss Rate = 1 − Hit Rate.<br><b>ركّز على:</b> احفظ المعادلتين"], ["Compulsory is the first access. Capacity means the cache is too small. Conflict is caused by placement rules.<br><b>Next:</b> When a place is full, who leaves?", "Fully يزيل تعارض الموضع فقط، لا Compulsory ولا Capacity.<br><b>ركّز على:</b> الأنواع الثلاثة"], ["A replacement policy picks the victim: LRU, FIFO or random. Direct mapping has no choice to make.<br><b>Next:</b> Let's see all of this in action.", "سياسة الاستبدال شيء مختلف عن طريقة الـ Mapping.<br><b>ركّز على:</b> املأ الفارغ أولاً (Valid = 0)"], ["We send the same eight requests to three caches of four lines, using LRU where there is a choice.<br><b>Next:</b> What does this cost in time?", "اضغط Space خطوة خطوة، واقرأ محتوى كل كاش.<br><b>ركّز على:</b> 0 و4 و8 تتزاحم"], ["With a 1 nanosecond hit time and a 100 nanosecond penalty, AMAT is 101, 76 and 38.5 nanoseconds. This is only for this sequence.<br><b>Next:</b> To conclude.", "النتيجة خاصة بهذا التسلسل، وزمن الـ Hit مفترض متساوياً.<br><b>ركّز على:</b> AMAT الأقل أفضل"], ["Mapping decides where blocks go, and that affects hits and misses. More flexibility costs more hardware. Thank you, any questions?<br><b>Next:</b> (End)", "اختم بالمقايضة ثم استقبل الأسئلة.<br><b>ركّز على:</b> المرونة مقابل التعقيد"]];
+const $=(s,e=document)=>e.querySelector(s), $$=(s,e=document)=>[...e.querySelectorAll(s)];
+const slides=$$('section'), blocks=[...Array(16).keys()], resets=[];
+let cur=0, anim, ghost, nw;
+
+function stop(){anim&&anim.cancel();ghost&&ghost.remove();anim=ghost=null}
+function move(from,to,label,done){
+  stop();
+  const at=el=>{const r=el.getBoundingClientRect();return `translate(${r.x+r.width/2-30}px,${r.y+r.height/2-18}px)`};
+  ghost=document.body.appendChild(Object.assign(document.createElement('div'),{className:'ghost',textContent:label}));
+  anim=ghost.animate([{transform:at(from)},{transform:at(to)}],{duration:1100,easing:'ease-in-out',fill:'forwards'});
+  anim.onfinish=()=>{stop();done()};
+}
+const pause=()=>anim&&(anim.playState==='paused'?anim.play():anim.pause());
+
+$$('.sim').forEach(el=>{
+  const S=+el.dataset.s, W=+el.dataset.w, demo=el.dataset.demo.split(',').map(Number);
+  let c, pend, last, step, used=[0,0,0,0], clock=0;
+  el.innerHTML=`<small>الذاكرة الرئيسية: اضغط على Block لطلبه</small><div class="mem">${blocks.map(b=>`<button data-b="${b}">B${b}</button>`).join('')}</div>
+  <small>الكاش: 4 خطوط (Lines)</small><div class="cache ${W==1?'stack':''}"></div><p class="msg"></p>
+  <div class="tools"><button data-a="demo">▶ خطوة تجريبية</button><button data-a="replay">↻ إعادة الحركة</button><button data-a="pause">⏸ إيقاف / متابعة</button><button data-a="reset">إعادة ضبط</button></div>`;
+  const line=n=>$(`[data-l="${n}"]`,el), say=(t,k='')=>{const m=$('.msg',el);m.innerHTML=t;m.className='msg '+k};
+  const tag=b=>Math.floor(b/S).toString(2).padStart(4-Math.log2(S),'0');
+  function draw(){
+    $('.cache',el).innerHTML=[...Array(S).keys()].map(s=>`<div class="set">${W>1?`<b>${S>1?'Set '+s:'أي خط'}</b>`:''}${[...Array(W).keys()].map(w=>{const n=s*W+w,b=c[n];
+      return `<button class="ln" data-l="${n}">${W>1&&S>1?'Way '+w:'Line '+n}<em>Tag: ${b==null?'—':tag(b)}</em>Data: ${b==null?'فارغ':'Block '+b}</button>`}).join('')}</div>`).join('');
+  }
+  function place(b,n){
+    last={b,n,before:[...c]};pend=null;draw();
+    say(`ننقل Block ${b} إلى الكاش…`);
+    move($(`[data-b="${b}"]`,el),line(n),'B'+b,()=>{
+      const old=c[n];c[n]=b;used[n]=++clock;draw();line(n).classList.add('new');
+      say(`<b>✖ MISS</b>دخل Block ${b} إلى ${S==2?'Set '+b%2:'Line '+n}${S>1?` <bdi dir="ltr">(${b} mod ${S} = ${b%S})</bdi>`:''}${old!=null?` · خرج Block ${old}`:''}`,'bad');
+    });
+  }
+  function request(b,auto){
+    stop();pend=null;draw();
+    const s=b%S, cand=[...Array(W).keys()].map(w=>s*W+w), free=cand.find(n=>c[n]==null);
+    const found=cand.find(n=>c[n]===b);
+    if(found!=null){used[found]=++clock;cand.forEach(n=>line(n).classList.add(n===found?'yes':'no'));return say(`<b>✔ HIT</b>Block ${b} موجود في الكاش`,'ok')}
+    if(W==1||auto) return place(b,free??cand.reduce((a,n)=>used[n]<used[a]?n:a));
+    pend=b;cand.forEach(n=>line(n).classList.add('pick'));
+    say(`<b>✖ MISS</b>${free!=null?'اضغط على خط محدَّد':'ممتلئ: اضغط على الخط الذي يخرج'}`,'bad');
+  }
+  const reset=()=>{stop();c=[null,null,null,null];used=[0,0,0,0];pend=last=null;step=0;draw();say('')};
+  el.addEventListener('click',e=>{
+    const t=e.target.closest('button');if(!t)return;
+    const {b,l,a}=t.dataset;
+    if(b!=null)request(+b);
+    else if(l!=null&&pend!=null){const n=+l;if(Math.floor(n/W)===pend%S)place(pend,n)}
+    else if(a==='demo')anim?anim.finish():request(demo[step++%demo.length],true);
+    else if(a==='replay'&&last){c=[...last.before];place(last.b,last.n)}
+    else if(a==='reset')reset();
+  });
+  resets.push(reset);reset();
+});
+
+let hcache;
+function hdraw(){$('#hl').innerHTML=hcache.map(b=>`<div class="ln" style="border:2px solid var(--cache);border-radius:6px;margin-top:6px;padding:3px 30px;text-align:center">${b==null?'فارغ':'Block '+b}</div>`).join('')}
+function hmsg(t,k=''){const m=$('#hm');m.innerHTML=t.replace(/^(?:CACHE )?(HIT|MISS)[:.]\s*/,'<b>$1</b>');m.className='msg big '+k}
+function hreset(){stop();hcache=[0,5,2,null];hdraw();hmsg('اختر طلباً.')}
+function hit(b){
+  stop();hdraw();const cpu=$('#cpu'),hc=$('#hc'),ram=$('#ram');
+  hmsg(`المعالج يطلب Block ${b}…`);
+  move(cpu,hc,'B'+b+'?',()=>{
+    if(hcache.includes(b)){hmsg('CACHE HIT: البيانات موجودة وترجع للمعالج مباشرة.','ok');move(hc,cpu,'Data',()=>{})}
+    else{hmsg('CACHE MISS: غير موجودة، نطلبها من الذاكرة الرئيسية.','bad');move(hc,ram,'B'+b+'?',()=>move(ram,hc,'B'+b,()=>{hcache[3]=b;hdraw();hmsg(`نُسخ Block ${b} إلى الكاش، ثم أُرسل للمعالج.`,'bad');move(hc,cpu,'Data',()=>{})}))}
+  });
+}
+hreset();
+
+const picker=(box,fn)=>{box.innerHTML=blocks.map(b=>`<button>B${b}</button>`).join('');$$('button',box).forEach((x,b)=>x.onclick=()=>{$$('button',box).forEach(y=>y.classList.toggle('sel',y===x));fn(b)})};
+let ablk=6, asets=4;
+function addr(){
+  const i=Math.log2(asets), bin=ablk.toString(2).padStart(4,'0');
+  const f=[['Tag',bin.slice(0,4-i),'--tag','هوية الـ Block'],...(i?[['Index',bin.slice(4-i),'--d',asets==4?'يختار الـ Line':'يختار الـ Set']]:[]),['Offset','11','--ok','الكلمة داخل الـ Block']];
+  $('#af').innerHTML=f.map(([n,v,col,d])=>`<div style="border-color:var(${col})"><b>${n}</b><div class="bits" style="color:var(${col})">${v}</div>${d}</div>`).join('');
+  $('#at').textContent=i?`\u2066${ablk} mod ${asets} = ${ablk%asets}\u2069 أي ${asets==4?'Line':'Set'} ${ablk%asets}`:`Block ${ablk}: لا يوجد Index، ويُقارن الـ Tag مع كل الخطوط.`;
+  $$('#am button').forEach(x=>x.classList.toggle('sel',+x.dataset.s===asets));
+}
+picker($('#ab'),b=>{ablk=b;addr()});
+$$('#am button').forEach(x=>x.onclick=()=>{asets=+x.dataset.s;addr()});
+function practical(b){
+  $('#pc').innerHTML=[['Direct',`Line = ${b} mod 4 = ${b%4}`,n=>n===b%4],['Fully Associative','أي خط من الأربعة',()=>true],['2-Way Set-Associative',`Set = ${b} mod 2 = ${b%2}`,n=>Math.floor(n/2)===b%2]]
+  .map(([t,f,ok],k)=>`<div class="card"><h3>${t}</h3><p class="f" style="font-size:20px">${f}</p><div class="mini">${[0,1,2,3].map(n=>`<i class="${ok(n)?'h':''}" style="padding:5px 12px;font-style:normal">${k==2?`Set ${n>>1}, Way ${n%2}`:'Line '+n}${ok(n)?' ← B'+b:''}</i>`).join('')}</div></div>`).join('');
+}
+
+$$('#ab button')[6].click();
+
+function showNotes(){
+  if(!nw||nw.closed)return;const [en,ar]=NOTES[cur];
+  nw.document.title='Speaker notes';
+  nw.document.body.innerHTML=`<div style="font:21px/1.7 sans-serif;padding:12px"><h3>Slide ${cur+1} / ${slides.length}</h3><p dir="rtl" lang="ar">${ar}</p><hr><p dir="ltr">${en}</p></div>`;
+}
+function openNotes(){nw=window.open('','notes','width=560,height=640');if(!nw)return alert('اسمح بالنوافذ المنبثقة، أو افتح speaker_notes.md');nw.document.onkeydown=keys;showNotes()}
+function go(n){
+  stop();cur=Math.max(0,Math.min(slides.length-1,n));
+  slides.forEach((s,i)=>s.classList.toggle('on',i===cur));
+  $('#num').textContent=`${cur+1} / ${slides.length}`;$('#bar i').style.width=(cur+1)/slides.length*100+'%';
+  try{history.replaceState(null,'','#'+(cur+1))}catch(e){}showNotes();
+}
+const full=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+function keys(e){
+  if(e.target.isContentEditable||e.ctrlKey||e.metaKey)return;
+  if(e.key==='ArrowLeft'||e.key==='PageDown')go(cur+1);
+  else if(e.key==='ArrowRight'||e.key==='PageUp')go(cur-1);
+  else if(e.key==='Home')go(0);
+  else if(e.code==='KeyF')full();
+  
+}
+document.addEventListener('keydown',keys);
+$('#cpu').parentNode.parentNode.querySelector('[data-a=pause]').onclick=pause;
+$$('.sim [data-a=pause]').forEach(x=>x.onclick=pause);
+$('#lang').onclick=()=>location.href='english.html#'+(cur+1);$('#home').onclick=()=>go(0);$('#prev').onclick=()=>go(cur-1);$('#next').onclick=()=>go(cur+1);$('#fs').onclick=full;
+const fit=()=>{stop();$('#stage').style.transform=`translate(-50%,-50%) scale(${Math.min(innerWidth/1280,innerHeight/720)})`};
+addEventListener('resize',fit);fit();go((+location.hash.slice(1)||1)-1);
+
+const SEQ=[0,4,0,4,8,0,4,8],KIND=[['Direct',4],['2-Way',2],['Fully',1]];let tn=0;
+const run=S=>{const W=4/S,c=[null,null,null,null],u=[0,0,0,0];return SEQ.map((b,t)=>{const L=[...Array(W).keys()].map(w=>(b%S)*W+w);let n=L.find(i=>c[i]===b);const hit=n!=null;if(!hit){n=L.find(i=>c[i]==null)??L.reduce((x,i)=>u[i]<u[x]?i:x);c[n]=b}u[n]=t+1;return{hit,n,c:[...c]}})};
+const R=KIND.map(x=>run(x[1]));
+function tdraw(){$('#tr').innerHTML='<tr><th>Block</th>'+SEQ.map((b,i)=>`<th class="${i==tn-1?'now':''}">${b}</th>`).join('')+'</tr>'+KIND.map(([m],k)=>`<tr><td>${m}</td>`+R[k].map((r,i)=>i<tn?`<td class="${r.hit?'hit':'ms'}${i==tn-1?' now':''}">${r.hit?'HIT':'MISS'}</td>`:'<td></td>').join('')+'</tr>').join('');
+$('#tc').innerHTML=KIND.map(([m],k)=>{const r=R[k][tn-1];return `<div class="st"><b>${m}</b>`+[0,1,2,3].map(i=>`<i class="${r&&r.n==i?(r.hit?'hit':'ms'):''}">${r&&r.c[i]!=null?'B'+r.c[i]:'—'}</i>`).join('')+'</div>'}).join('');
+$('#tx').textContent=tn?`${tn}/8 → Block ${SEQ[tn-1]} · ${SEQ[tn-1]} mod 4 = 0, ${SEQ[tn-1]} mod 2 = 0`:''}
+const tstep=()=>{tn=(tn+1)%9;tdraw()};$('#ts').onclick=tstep;$('#tz').onclick=()=>{tn=0;tdraw()};tdraw();
+$('#pf').innerHTML='<tr><th></th><th>Hits</th><th>Hit Rate</th><th>Miss Rate</th><th>AMAT</th><th style="width:38%"></th></tr>'+KIND.map(([m],k)=>{const x=R[k].filter(r=>r.hit).length,t=1+(8-x)/8*100;return `<tr><td>${m}</td><td>${x}/8</td><td>${x/8*100}%</td><td>${100-x/8*100}%</td><td>${t} ns</td><td><i class="bar" style="width:${t/101*100}%;background:var(--${'dsa'[k]})"></i></td></tr>`}).join('');
+slides.forEach(s=>s.querySelector('.sim,#cpu,#ts')&&(s.dataset.space=1));
+slides[0].insertAdjacentHTML('beforeend',`<div id="cv" style="left:80px"><div class="mm">${blocks.map(b=>`<i class="k${b%4}">B${b}</i>`).join('')}</div><b>→</b><div>${[0,1,2,3].map(n=>`<i class="k${n}">Line ${n}</i>`).join('')}</div></div>`);
+
+removeEventListener('resize',fit);let lw=0;
+const refit=()=>{const m=innerWidth<1000||innerHeight<600;document.documentElement.classList.toggle('m',m);if(innerWidth!==lw){lw=innerWidth;stop();$('#stage').style.transform=m?'none':`translate(-50%,-50%) scale(${Math.min(innerWidth/1280,innerHeight/720)})`}};
+addEventListener('resize',refit);refit();
+$$('[contenteditable]').forEach(x=>x.removeAttribute('contenteditable'));
+const g=go;go=n=>{g(n);scrollTo(0,0)};
+</script>
+</html>
